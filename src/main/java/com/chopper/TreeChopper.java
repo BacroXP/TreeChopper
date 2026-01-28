@@ -1,21 +1,14 @@
 package com.chopper;
 
+import java.util.*;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -24,8 +17,6 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
-
-import java.util.*;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +28,7 @@ public class TreeChopper implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		PlayerBlockBreakEvents.BEFORE.register(this::adjustChopSpeed);
 		PlayerBlockBreakEvents.AFTER.register(this::chopTree);
 	}
 
@@ -58,11 +50,18 @@ public class TreeChopper implements ModInitializer {
 			world.destroyBlock(p, true);
 		}
 
-		mainHand.setDamageValue(mainHand.getDamageValue() + calculateDurabilityCost(tree.size()) - 1);
+		mainHand.setDamageValue(mainHand.getDamageValue() + calculateCost(tree.size()) - 1);
 
 		if (player instanceof ServerPlayer serverPlayer) {
 			serverPlayer.awardStat(Stats.BLOCK_MINED.get(block), tree.size() - 1);
 		}
+	}
+
+	private boolean adjustChopSpeed(Level world, Player player, BlockPos pos,
+									BlockState state, BlockEntity blockEntity) {
+
+		float speed = calculateCost(getConnectedLogs(pos, state.getBlock(), world).size());
+		speed *= player.getMainHandItem().getMineSpeed();
 	}
 
 	private Set<BlockPos> getConnectedLogs(BlockPos pos, Block block, Level world) {
@@ -90,7 +89,7 @@ public class TreeChopper implements ModInitializer {
 		return visited;
 	}
 
-	private int calculateDurabilityCost(int logs) {
+	private int calculateCost(int logs) {
 		return (int) (logs + Math.exp(0.03 * logs) - 1);
 	}
 }
